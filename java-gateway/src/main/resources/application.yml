@@ -1,0 +1,36 @@
+server:
+  port: 8081
+  tomcat:
+    max-threads: 400
+    min-spare-threads: 50
+    accept-count: 200
+    max-connections: 10000
+    connection-timeout: 15000
+
+spring:
+  application:
+    name: customs-java-gateway
+  mvc:
+    async:
+      request-timeout: 30000
+
+customs:
+  mock:
+    enabled: ${MOCK_CUSTOMS_ENABLED:true}
+    delay-ms: 200
+    success-rate: 0.99
+
+security:
+  signing:
+    private-key: classpath:keys/private_key.pem
+    public-key: classpath:keys/public_key.pem
+    algorithm: RSA256
+  encryption:
+    aes-key: customs_aes_key_2024!
+    enabled: true
+
+logging:
+  level:
+    com.customs.gateway: INFO
+    org.springframework.web: INFO
+    org.apache.tomcat.util.net: WARN

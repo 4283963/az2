@@ -1,0 +1,88 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: customs-postgres
+    environment:
+      POSTGRES_USER: customs
+      POSTGRES_PASSWORD: customs123
+      POSTGRES_DB: customs_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./database/init:/docker-entrypoint-initdb.d
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U customs"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  go-core:
+    build:
+      context: ./go-core
+      dockerfile: Dockerfile
+    container_name: customs-go-core
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: customs
+      DB_PASSWORD: customs123
+      DB_NAME: customs_db
+      DB_MAX_CONNS: "400"
+      DB_MIN_CONNS: "50"
+      DB_CONN_TIMEOUT: "3s"
+      DB_MAX_CONN_LIFETIME: "30m"
+      DB_MAX_CONN_IDLE_TIME: "10m"
+      JAVA_API_URL: http://java-gateway:8081
+      JAVA_HTTP_MAX_IDLE_CONNS: "200"
+      JAVA_HTTP_MAX_IDLE_PER_HOST: "100"
+      JAVA_HTTP_IDLE_TIMEOUT: "90s"
+      JAVA_HTTP_TIMEOUT: "15s"
+      JAVA_HTTP_MAX_RETRY: "3"
+      JAVA_HTTP_RETRY_BACKOFF: "100ms"
+      RATE_LIMIT: "2000"
+      EMAIL_API_URL: http://email-service:8082/api/v1/email
+      EMAIL_API_KEY: "email-api-key-123"
+      DUTY_OFFICER_EMAIL: "duty.officer@customs.gov.cn"
+      EMAIL_TIMEOUT: "5s"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      java-gateway:
+        condition: service_started
+    sysctls:
+      net.ipv4.tcp_fin_timeout: "15"
+      net.ipv4.tcp_tw_reuse: "1"
+      net.core.somaxconn: "65535"
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+
+  java-gateway:
+    build:
+      context: ./java-gateway
+      dockerfile: Dockerfile
+    container_name: customs-java-gateway
+    ports:
+      - "8081:8081"
+    environment:
+      MOCK_CUSTOMS_ENABLED: "true"
+      JAVA_OPTS: "-Xms512m -Xmx2048m -XX:+UseG1GC -XX:MaxGCPauseMillis=100 -Dserver.tomcat.max-threads=400"
+    depends_on:
+      - postgres
+    sysctls:
+      net.ipv4.tcp_fin_timeout: "15"
+      net.ipv4.tcp_tw_reuse: "1"
+      net.core.somaxconn: "65535"
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+
+volumes:
+  postgres-data:
